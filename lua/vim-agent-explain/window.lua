@@ -160,7 +160,10 @@ function M.open(window_config, line1, line2, start_col)
   local win = vim.api.nvim_open_win(buf, false, opts)
 
   vim.wo[win].wrap = true
-  vim.wo[win].linebreak = true
+  -- linebreak=false: break at any character (fits Japanese / CJK better than
+  -- breakat-based wrapping which only knows ASCII whitespace/punctuation).
+  vim.wo[win].linebreak = false
+  vim.wo[win].breakindent = true
   vim.wo[win].conceallevel = 2
   vim.wo[win].winhighlight = "Normal:Normal,FloatBorder:FloatBorder"
   vim.wo[win].winblend = running_blend
