@@ -40,9 +40,10 @@ local function place_below(source_win, line1, line2, start_col, height, width)
     return nil
   end
 
-  -- One row reserved for the source statusline below the content area.
-  local space_below = last_editor_row() - sp_anchor.row - 2
-  if space_below < 3 then
+  -- Reserve 1 row for the source statusline + 1 row so the float's bottom
+  -- border does not land on the source's last visible content line.
+  local space_below = last_editor_row() - sp_anchor.row - 3
+  if space_below < 5 then
     return nil
   end
 
