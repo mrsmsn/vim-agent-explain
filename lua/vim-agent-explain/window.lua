@@ -99,11 +99,15 @@ end
 function M.open(window_config, line1, line2, start_col)
   local cfg = window_config or {}
   local width = cfg.width and resolve_dim(cfg.width, vim.o.columns) or default_width()
-  local height = cfg.height and resolve_dim(cfg.height, vim.o.lines) or default_height()
+  local max_height = cfg.height and resolve_dim(cfg.height, vim.o.lines) or default_height()
+  -- Start with a minimal content area; M.append grows this up to max_height.
+  local initial_height = 1
 
   local source_win = vim.api.nvim_get_current_win()
-  ensure_room_below(source_win, line2 or line1, height)
-  local placement = place_below(source_win, line1, line2 or line1, start_col, height, width)
+  -- Scroll source as if the float will grow to max height so a later resize
+  -- never gets pushed off-screen.
+  ensure_room_below(source_win, line2 or line1, max_height)
+  local placement = place_below(source_win, line1, line2 or line1, start_col, initial_height, width)
   local opts
   if placement then
     opts = vim.tbl_extend("force", placement, {
@@ -116,8 +120,8 @@ function M.open(window_config, line1, line2, start_col)
     opts = {
       relative = "editor",
       width = width,
-      height = height,
-      row = math.floor((vim.o.lines - height) / 2),
+      height = initial_height,
+      row = math.floor((vim.o.lines - max_height) / 2),
       col = math.floor((vim.o.columns - width) / 2),
       style = "minimal",
       border = cfg.border or "rounded",
@@ -172,7 +176,20 @@ function M.open(window_config, line1, line2, start_col)
     end,
   })
 
-  return { buf = buf, win = win }
+  return { buf = buf, win = win, width = width, max_height = max_height }
+end
+
+local function visual_rows(buf, width)
+  if not vim.api.nvim_buf_is_valid(buf) or not width or width <= 0 then
+    return 0
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local total = 0
+  for _, line in ipairs(lines) do
+    local w = vim.fn.strdisplaywidth(line)
+    total = total + math.max(1, math.ceil(w / width))
+  end
+  return total
 end
 
 function M.append(state, lines)
@@ -184,6 +201,14 @@ function M.append(state, lines)
   local start = (last == 1 and (first_line == nil or first_line == "")) and 0 or last
   vim.api.nvim_buf_set_lines(state.buf, start, -1, false, lines)
   if vim.api.nvim_win_is_valid(state.win) then
+    if state.max_height and state.width then
+      local desired = math.max(1, math.min(visual_rows(state.buf, state.width), state.max_height))
+      local cfg = vim.api.nvim_win_get_config(state.win)
+      if cfg.height ~= desired then
+        cfg.height = desired
+        pcall(vim.api.nvim_win_set_config, state.win, cfg)
+      end
+    end
     local count = vim.api.nvim_buf_line_count(state.buf)
     vim.api.nvim_win_set_cursor(state.win, { count, 0 })
   end
