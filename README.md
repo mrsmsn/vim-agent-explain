@@ -1,5 +1,7 @@
 # vim-agent-explain
 
+[![lint](https://github.com/mrsmsn/vim-agent-explain/actions/workflows/lint.yml/badge.svg)](https://github.com/mrsmsn/vim-agent-explain/actions/workflows/lint.yml)
+
 A learning aid for Neovim: hand the current line or visual selection to
 the `claude` CLI and get back a bullet-list breakdown of the language
 constructs, syntax features, and standard library / framework idioms used
@@ -100,6 +102,29 @@ To use a fully custom prompt (the `language` setting is ignored when
 require("vim-agent-explain").setup({
   prompt = "Explain like I'm five. One paragraph.",
 })
+```
+
+## Development
+
+Static analysis runs on every push / PR via GitHub Actions
+(`.github/workflows/lint.yml`):
+
+- [`luacheck`](https://github.com/lunarmodules/luacheck) — Lua linter.
+  Configured via `.luacheckrc` (LuaJIT std, `vim` global allow-listed).
+- [`stylua`](https://github.com/JohnnyMorganz/StyLua) — Lua formatter.
+  Configured via `stylua.toml` (2-space indent, double quotes).
+
+To run locally:
+
+```bash
+# luacheck (install once via luarocks against Lua 5.1)
+luarocks --lua-version=5.1 install luacheck
+luacheck lua plugin
+
+# stylua
+brew install stylua            # or cargo install stylua
+stylua --check lua plugin      # check only
+stylua lua plugin              # auto-format
 ```
 
 ## Roadmap
