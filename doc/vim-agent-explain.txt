@@ -1,0 +1,86 @@
+*vim-agent-explain.txt*  Ask Claude to explain code from inside Neovim
+
+==============================================================================
+CONTENTS                                            *vim-agent-explain-contents*
+
+    1. Introduction ....................... |vim-agent-explain-introduction|
+    2. Requirements ....................... |vim-agent-explain-requirements|
+    3. Commands ........................... |vim-agent-explain-commands|
+    4. Mappings ........................... |vim-agent-explain-mappings|
+    5. Configuration ...................... |vim-agent-explain-configuration|
+    6. Status ............................. |vim-agent-explain-status|
+
+==============================================================================
+1. Introduction                                 *vim-agent-explain-introduction*
+
+vim-agent-explain hands the current line or visual selection to the `claude`
+CLI as an `@file#line` reference and shows the result in a floating window.
+
+NOTE: the initial release ships a mock that only renders
+`hello @<file>#<line-ref>` in the floating window. The real CLI integration
+will land in a follow-up.
+
+==============================================================================
+2. Requirements                                 *vim-agent-explain-requirements*
+
+- Neovim 0.10+
+- A saved buffer (the buffer name is used as the `@file` reference)
+- `claude` CLI on $PATH (only required once the mock is replaced)
+
+==============================================================================
+3. Commands                                         *vim-agent-explain-commands*
+
+                                                                  *:AgentExplain*
+:[range]AgentExplain    Explain the given range. Without a range the current
+                        cursor line is used. With a visual range the start
+                        and end lines are passed as `#start-end`.
+
+==============================================================================
+4. Mappings                                         *vim-agent-explain-mappings*
+
+No default key mappings are provided. Wire the `<Plug>` mappings from your
+own config:
+>
+    vim.keymap.set("n", "<leader>ae", "<Plug>(AgentExplain)")
+    vim.keymap.set("x", "<leader>ae", "<Plug>(AgentExplain)")
+<
+
+The floating window itself binds `q` and `<Esc>` to close.
+
+==============================================================================
+5. Configuration                               *vim-agent-explain-configuration*
+
+Call `setup()` to override defaults. Defaults:
+>
+    require("vim-agent-explain").setup({
+      command = "claude",
+      args = { "-p" },
+      prompt = "explain this",
+      window = {
+        border = "rounded",
+        title = " Claude Explain ",
+        filetype = "markdown",
+      },
+      use_relative_path = true,
+    })
+<
+
+`width` / `height` are unset by default and use adaptive sizes (~50% of the
+editor width clamped to 40..80 columns, ~30% of the editor height clamped
+to 6..15 rows). Set a fraction (0..1) or an absolute integer to override.
+
+The float opens without stealing focus. A 100ms-debounced timer fires on
+`CursorMoved`, `CursorMovedI`, `InsertEnter` or `BufLeave` in the source
+buffer, and the float is closed unless the float itself is the current
+window. Move into the float with `<C-w>w` to read it without the timer
+closing it, then press `q` or `<Esc>` to close it manually. Re-running
+`:AgentExplain` always closes any existing float before opening a new one.
+
+==============================================================================
+6. Status                                             *vim-agent-explain-status*
+
+Initial release: claude CLI invocation is mocked. The floating window,
+range handling, and command wiring are functional. Replace the mock with a
+`jobstart`-based streaming runner in the next iteration.
+
+vim:tw=78:ts=8:ft=help:norl:
