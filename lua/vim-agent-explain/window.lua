@@ -95,15 +95,15 @@ function M.open(window_config, line1, line2, start_col)
   end
 
   local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_option(buf, "bufhidden", "wipe")
-  vim.api.nvim_buf_set_option(buf, "filetype", cfg.filetype or "markdown")
+  vim.bo[buf].bufhidden = "wipe"
+  vim.bo[buf].filetype = cfg.filetype or "markdown"
 
   local win = vim.api.nvim_open_win(buf, false, opts)
 
-  vim.api.nvim_win_set_option(win, "wrap", true)
-  vim.api.nvim_win_set_option(win, "linebreak", true)
-  vim.api.nvim_win_set_option(win, "conceallevel", 2)
-  vim.api.nvim_win_set_option(win, "winhighlight", "Normal:Normal,FloatBorder:FloatBorder")
+  vim.wo[win].wrap = true
+  vim.wo[win].linebreak = true
+  vim.wo[win].conceallevel = 2
+  vim.wo[win].winhighlight = "Normal:Normal,FloatBorder:FloatBorder"
 
   local close = function()
     if vim.api.nvim_win_is_valid(win) then
