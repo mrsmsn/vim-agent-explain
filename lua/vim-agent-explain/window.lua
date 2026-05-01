@@ -230,7 +230,14 @@ function M.open(window_config, line1, line2, start_col)
         return
       end
       state.spinner_index = (state.spinner_index % #SPINNER_CHARS) + 1
-      pcall(vim.api.nvim_buf_set_lines, state.buf, 1, 2, false, { spinner_line(state.spinner_index) })
+      pcall(
+        vim.api.nvim_buf_set_lines,
+        state.buf,
+        1,
+        2,
+        false,
+        { spinner_line(state.spinner_index) }
+      )
     end)
   )
 
