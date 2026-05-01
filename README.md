@@ -82,9 +82,11 @@ require("vim-agent-explain").setup({
     -- width / height: omit for adaptive defaults (~70% of editor width
     -- with a 40-column floor, ~60% of editor height with a 6-row floor).
     -- Pass a fraction (0..1) of editor size or an absolute integer to override.
-    border   = "rounded",
-    title    = " Claude Explain ",
-    filetype = "markdown",
+    border        = "rounded",
+    title         = " Claude Explain ",
+    filetype      = "markdown",
+    running_label = "Asking Claude…",  -- shown next to the spinner while waiting
+    running_blend = 80,                -- winblend (0..100) while running; higher = more transparent
   },
 })
 ```

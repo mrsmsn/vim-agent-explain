@@ -63,6 +63,8 @@ Call `setup()` to override defaults. Defaults:
         border = "rounded",
         title = " Claude Explain ",
         filetype = "markdown",
+        running_label = "Asking Claude…",  -- shown next to the spinner
+        running_blend = 80,                 -- winblend (0..100) while running
       },
     })
 <

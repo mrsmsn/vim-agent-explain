@@ -1,5 +1,9 @@
 local M = {}
 
+local SPINNER_CHARS = { "-", "\\", "|", "/" }
+local SPINNER_INTERVAL_MS = 90
+local DEFAULT_RUNNING_LABEL = "Asking Claude…"
+
 local function resolve_dim(value, total)
   if value <= 1 then
     return math.max(1, math.floor(total * value))
@@ -98,35 +102,54 @@ end
 
 function M.open(window_config, line1, line2, start_col)
   local cfg = window_config or {}
-  local width = cfg.width and resolve_dim(cfg.width, vim.o.columns) or default_width()
+  local max_width = cfg.width and resolve_dim(cfg.width, vim.o.columns) or default_width()
   local max_height = cfg.height and resolve_dim(cfg.height, vim.o.lines) or default_height()
-  -- Start with a minimal content area; M.append grows this up to max_height.
-  local initial_height = 1
+  local running_label = cfg.running_label
+  if running_label == nil then
+    running_label = DEFAULT_RUNNING_LABEL
+  end
+
+  local function spinner_line(idx)
+    local body
+    if running_label and running_label ~= "" then
+      body = string.format("%s %s", SPINNER_CHARS[idx], running_label)
+    else
+      body = SPINNER_CHARS[idx]
+    end
+    return string.format("  %s  ", body)
+  end
+
+  local initial_text = spinner_line(1)
+  local initial_width = math.max(1, math.min(vim.fn.strdisplaywidth(initial_text), max_width))
+  local running_blend = cfg.running_blend
+  if running_blend == nil then
+    running_blend = 20
+  end
 
   local source_win = vim.api.nvim_get_current_win()
   -- Scroll source as if the float will grow to max height so a later resize
   -- never gets pushed off-screen.
   ensure_room_below(source_win, line2 or line1, max_height)
-  local placement = place_below(source_win, line1, line2 or line1, start_col, initial_height, width)
+  -- Open as a small 3-row bordered translucent box hosting the spinner.
+  local placement = place_below(source_win, line1, line2 or line1, start_col, 3, max_width)
+  local border = cfg.border or "rounded"
   local opts
   if placement then
     opts = vim.tbl_extend("force", placement, {
+      width = initial_width,
+      height = 3,
       style = "minimal",
-      border = cfg.border or "rounded",
-      title = cfg.title or " Claude Explain ",
-      title_pos = "center",
+      border = border,
     })
   else
     opts = {
       relative = "editor",
-      width = width,
-      height = initial_height,
+      width = initial_width,
+      height = 3,
       row = math.floor((vim.o.lines - max_height) / 2),
-      col = math.floor((vim.o.columns - width) / 2),
+      col = math.floor((vim.o.columns - max_width) / 2),
       style = "minimal",
-      border = cfg.border or "rounded",
-      title = cfg.title or " Claude Explain ",
-      title_pos = "center",
+      border = border,
     }
   end
 
@@ -140,6 +163,9 @@ function M.open(window_config, line1, line2, start_col)
   vim.wo[win].linebreak = true
   vim.wo[win].conceallevel = 2
   vim.wo[win].winhighlight = "Normal:Normal,FloatBorder:FloatBorder"
+  vim.wo[win].winblend = running_blend
+
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "", initial_text, "" })
 
   local close = function()
     if vim.api.nvim_win_is_valid(win) then
@@ -176,38 +202,114 @@ function M.open(window_config, line1, line2, start_col)
     end,
   })
 
-  return { buf = buf, win = win, width = width, max_height = max_height }
+  local state = {
+    buf = buf,
+    win = win,
+    max_width = max_width,
+    max_height = max_height,
+    is_running = true,
+    original_border = cfg.border or "rounded",
+    original_title = cfg.title or " Claude Explain ",
+    spinner_index = 1,
+  }
+
+  state.spinner_timer = vim.uv.new_timer()
+  state.spinner_timer:start(
+    SPINNER_INTERVAL_MS,
+    SPINNER_INTERVAL_MS,
+    vim.schedule_wrap(function()
+      if
+        not state.is_running
+        or not vim.api.nvim_win_is_valid(state.win)
+        or not vim.api.nvim_buf_is_valid(state.buf)
+      then
+        M._stop_spinner(state)
+        return
+      end
+      state.spinner_index = (state.spinner_index % #SPINNER_CHARS) + 1
+      pcall(vim.api.nvim_buf_set_lines, state.buf, 1, 2, false, { spinner_line(state.spinner_index) })
+    end)
+  )
+
+  return state
 end
 
-local function visual_rows(buf, width)
-  if not vim.api.nvim_buf_is_valid(buf) or not width or width <= 0 then
-    return 0
+function M._stop_spinner(state)
+  if state and state.spinner_timer then
+    pcall(function()
+      state.spinner_timer:stop()
+    end)
+    pcall(function()
+      state.spinner_timer:close()
+    end)
+    state.spinner_timer = nil
+  end
+end
+
+local function exit_running(state)
+  if not state or not state.is_running then
+    return
+  end
+  state.is_running = false
+  M._stop_spinner(state)
+  if vim.api.nvim_buf_is_valid(state.buf) then
+    vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, {})
+  end
+  if vim.api.nvim_win_is_valid(state.win) then
+    vim.wo[state.win].winblend = 0
+    local cfg = vim.api.nvim_win_get_config(state.win)
+    cfg.border = state.original_border
+    cfg.title = state.original_title
+    cfg.title_pos = "center"
+    pcall(vim.api.nvim_win_set_config, state.win, cfg)
+  end
+end
+
+local MIN_WIDTH = 30
+
+local function content_size(buf, max_width)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return MIN_WIDTH, 1
   end
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  local total = 0
+  local longest = 0
   for _, line in ipairs(lines) do
     local w = vim.fn.strdisplaywidth(line)
-    total = total + math.max(1, math.ceil(w / width))
+    if w > longest then
+      longest = w
+    end
   end
-  return total
+  local width = math.max(MIN_WIDTH, math.min(longest, max_width))
+  local rows = 0
+  for _, line in ipairs(lines) do
+    local w = vim.fn.strdisplaywidth(line)
+    rows = rows + math.max(1, math.ceil(w / math.max(1, width)))
+  end
+  return width, rows
 end
 
 function M.append(state, lines)
   if not state or not vim.api.nvim_buf_is_valid(state.buf) then
     return
   end
+  exit_running(state)
+
   local last = vim.api.nvim_buf_line_count(state.buf)
   local first_line = vim.api.nvim_buf_get_lines(state.buf, 0, 1, false)[1]
   local start = (last == 1 and (first_line == nil or first_line == "")) and 0 or last
   vim.api.nvim_buf_set_lines(state.buf, start, -1, false, lines)
-  if vim.api.nvim_win_is_valid(state.win) then
-    if state.max_height and state.width then
-      local desired = math.max(1, math.min(visual_rows(state.buf, state.width), state.max_height))
-      local cfg = vim.api.nvim_win_get_config(state.win)
-      if cfg.height ~= desired then
-        cfg.height = desired
-        pcall(vim.api.nvim_win_set_config, state.win, cfg)
-      end
+
+  if vim.api.nvim_win_is_valid(state.win) and state.max_width and state.max_height then
+    local w, h = content_size(state.buf, state.max_width)
+    h = math.min(h, state.max_height)
+    local cfg = vim.api.nvim_win_get_config(state.win)
+    -- Grow only; never shrink while content streams in.
+    local new_w = math.max(cfg.width or 0, w)
+    local new_h = math.max(cfg.height or 0, h)
+    if cfg.width ~= new_w or cfg.height ~= new_h then
+      cfg.width = new_w
+      cfg.height = new_h
+      pcall(vim.api.nvim_win_set_config, state.win, cfg)
     end
     local count = vim.api.nvim_buf_line_count(state.buf)
     vim.api.nvim_win_set_cursor(state.win, { count, 0 })
@@ -218,10 +320,11 @@ function M.set_status(state, message)
   if not state or not vim.api.nvim_win_is_valid(state.win) then
     return
   end
+  exit_running(state)
   local cfg = vim.api.nvim_win_get_config(state.win)
   cfg.title = message
   cfg.title_pos = "center"
-  vim.api.nvim_win_set_config(state.win, cfg)
+  pcall(vim.api.nvim_win_set_config, state.win, cfg)
 end
 
 return M

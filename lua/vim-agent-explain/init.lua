@@ -116,7 +116,6 @@ function M.explain(opts)
 
   local state = window.open(M.config.window, line1, line2, start_col)
   M._current = state
-  window.set_status(state, " Claude Explain (running) ")
 
   vim.api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(state.win),
