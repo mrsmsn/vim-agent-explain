@@ -3,10 +3,24 @@ local job = require("vim-agent-explain.job")
 
 local M = {}
 
+local DEFAULT_PROMPTS = {
+  en = "List the language constructs, syntax features, and idioms used in the selection "
+    .. "in the form `- **name**: explanation`. "
+    .. "Lead with a single concise sentence describing what the logic does.",
+  ja = "選択範囲のコードで使われている言語機能・構文・イディオムを "
+    .. "`- **名称**: 説明` 形式の箇条書きで列挙。"
+    .. "ロジック自体の説明は先頭で簡潔に1文で書くこと。",
+}
+
+local function default_prompt(lang)
+  return DEFAULT_PROMPTS[lang] or DEFAULT_PROMPTS.en
+end
+
 M.config = {
   command = "claude",
   args = { "-p", "--model", "haiku", "--no-session-persistence" },
-  prompt = "Briefly explain what this code does in 1-2 sentences. No preamble.",
+  language = "en",
+  prompt = nil,
   window = {
     border = "rounded",
     title = " Claude Explain ",
@@ -89,7 +103,8 @@ function M.explain(opts)
   local line1, line2 = resolve_lines(opts.line1, opts.line2)
   local snippet = table.concat(get_selection(line1, line2, opts.range), "\n")
   local filetype = vim.bo.filetype or ""
-  local prompt = ("```%s\n%s\n```\n\n%s"):format(filetype, snippet, M.config.prompt)
+  local instruction = M.config.prompt or default_prompt(M.config.language or "en")
+  local prompt = ("```%s\n%s\n```\n\n%s"):format(filetype, snippet, instruction)
   local start_col = detect_start_col(line1, line2, opts.range)
 
   if M._current then

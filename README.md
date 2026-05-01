@@ -1,13 +1,15 @@
 # vim-agent-explain
 
-Ask the `claude` CLI to explain the current line or visual selection from
-inside Neovim. The result is streamed into a floating window anchored to
-the selection.
+A learning aid for Neovim: hand the current line or visual selection to
+the `claude` CLI and get back a bullet-list breakdown of the language
+constructs, syntax features, and standard library / framework idioms used
+in the snippet. Business-logic summaries are explicitly skipped — the
+focus is fast syntax comprehension for someone studying the language.
+Output is streamed into a floating window anchored to the selection.
 
 ## Requirements
 
 - Neovim 0.10+
-- A saved buffer (the buffer file name is used as the `@file` reference)
 - `claude` CLI on `$PATH`
 
 ## Install (LazyVim / lazy.nvim)
@@ -35,11 +37,26 @@ Pass overrides as needed (see [Configuration](#configuration)).
 
   ````
   ```lua
-  <selected code here>
+  local function double(x)
+    return x * 2
+  end
   ```
 
-  Briefly explain what this code does in 1-2 sentences. No preamble.
+  List the language constructs, syntax features, and idioms used in the
+  selection in the form `- **name**: explanation`. Lead with a single
+  concise sentence describing what the logic does.
   ````
+
+  And gets back something like:
+
+  ```
+  Doubles a number.
+
+  - **local**: declares a function-scoped variable (here, `double`)
+  - **function ... end**: function literal syntax; assigned to `double`
+  - **return**: produces the function's result and exits
+  - **`*`**: arithmetic multiplication on numbers
+  ```
 
   Only the selected code and the buffer's filetype are sent — no `@path`
   reference, so Claude does not load the rest of the file. Combined with
@@ -55,9 +72,10 @@ Pass overrides as needed (see [Configuration](#configuration)).
 
 ```lua
 require("vim-agent-explain").setup({
-  command = "claude",
-  args    = { "-p", "--model", "haiku", "--no-session-persistence" },
-  prompt  = "Briefly explain what this code does in 1-2 sentences. No preamble.",
+  command  = "claude",
+  args     = { "-p", "--model", "haiku", "--no-session-persistence" },
+  language = "en",   -- "en" or "ja"; selects the built-in syntax-list prompt
+  prompt   = nil,    -- override; nil uses the prompt for `language`
   window = {
     -- width / height: omit for adaptive defaults (~50% of editor width
     -- clamped to 40..80 columns, ~30% of editor height clamped to 6..15 rows).
@@ -66,6 +84,21 @@ require("vim-agent-explain").setup({
     title    = " Claude Explain ",
     filetype = "markdown",
   },
+})
+```
+
+To get Japanese explanations:
+
+```lua
+require("vim-agent-explain").setup({ language = "ja" })
+```
+
+To use a fully custom prompt (the `language` setting is ignored when
+`prompt` is non-nil):
+
+```lua
+require("vim-agent-explain").setup({
+  prompt = "Explain like I'm five. One paragraph.",
 })
 ```
 

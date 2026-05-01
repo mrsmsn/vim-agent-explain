@@ -12,12 +12,15 @@ CONTENTS                                            *vim-agent-explain-contents*
 ==============================================================================
 1. Introduction                                 *vim-agent-explain-introduction*
 
-vim-agent-explain sends the current line or visual selection to the
-`claude` CLI as a fenced code block annotated with the buffer's filetype
-and streams the result into a floating window anchored to the selection.
-No file-path reference is included, so Claude focuses on the snippet
-without loading the full file. Defaults target the haiku model with
-session persistence disabled to keep round-trips fast.
+vim-agent-explain is a learning aid: it sends the current line or visual
+selection to the `claude` CLI as a fenced code block annotated with the
+buffer's filetype, asks for a bullet-list breakdown of the language
+constructs / syntax features / standard library or framework idioms used
+in the snippet, and streams the answer into a floating window anchored to
+the selection. Business-logic summaries are explicitly skipped — the goal
+is fast syntax comprehension for someone learning the language. Defaults
+target the haiku model with session persistence disabled to keep
+round-trips fast.
 
 ==============================================================================
 2. Requirements                                 *vim-agent-explain-requirements*
@@ -54,7 +57,8 @@ Call `setup()` to override defaults. Defaults:
     require("vim-agent-explain").setup({
       command = "claude",
       args = { "-p", "--model", "haiku", "--no-session-persistence" },
-      prompt = "Briefly explain what this code does in 1-2 sentences. No preamble.",
+      language = "en",   -- "en" or "ja"; selects the built-in prompt
+      prompt = nil,      -- override; nil uses the prompt for `language`
       window = {
         border = "rounded",
         title = " Claude Explain ",
@@ -62,6 +66,12 @@ Call `setup()` to override defaults. Defaults:
       },
     })
 <
+
+`language` selects the built-in syntax-explanation prompt. `"en"` is the
+default; `"ja"` switches the response language to Japanese. Unknown values
+fall back to English. To use a fully custom prompt (regardless of
+`language`), set `prompt` to your own string — it is appended after the
+fenced snippet.
 
 `width` / `height` are unset by default and use adaptive sizes (~50% of the
 editor width clamped to 40..80 columns, ~30% of the editor height clamped
