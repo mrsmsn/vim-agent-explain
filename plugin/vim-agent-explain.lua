@@ -14,8 +14,16 @@ end, {
   desc = "Ask Claude to explain the current line or visual range",
 })
 
-vim.keymap.set("n", "<Plug>(AgentExplain)", "<cmd>AgentExplain<cr>",
-  { silent = true, desc = "Agent: explain current line" })
+vim.keymap.set(
+  "n",
+  "<Plug>(AgentExplain)",
+  "<cmd>AgentExplain<cr>",
+  { silent = true, desc = "Agent: explain current line" }
+)
 
-vim.keymap.set("x", "<Plug>(AgentExplain)", ":<C-u>'<,'>AgentExplain<cr>",
-  { silent = true, desc = "Agent: explain visual range" })
+vim.keymap.set(
+  "x",
+  "<Plug>(AgentExplain)",
+  ":<C-u>'<,'>AgentExplain<cr>",
+  { silent = true, desc = "Agent: explain visual range" }
+)
