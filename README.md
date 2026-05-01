@@ -77,8 +77,8 @@ require("vim-agent-explain").setup({
   language = "en",   -- "en" or "ja"; selects the built-in syntax-list prompt
   prompt   = nil,    -- override; nil uses the prompt for `language`
   window = {
-    -- width / height: omit for adaptive defaults (~50% of editor width
-    -- clamped to 40..80 columns, ~30% of editor height clamped to 6..15 rows).
+    -- width / height: omit for adaptive defaults (~70% of editor width
+    -- with a 40-column floor, ~60% of editor height with a 6-row floor).
     -- Pass a fraction (0..1) of editor size or an absolute integer to override.
     border   = "rounded",
     title    = " Claude Explain ",

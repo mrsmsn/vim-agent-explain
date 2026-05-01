@@ -8,11 +8,11 @@ local function resolve_dim(value, total)
 end
 
 local function default_width()
-  return math.min(80, math.max(40, math.floor(vim.o.columns * 0.5)))
+  return math.max(40, math.floor(vim.o.columns * 0.7))
 end
 
 local function default_height()
-  return math.min(15, math.max(6, math.floor(vim.o.lines * 0.3)))
+  return math.max(6, math.floor(vim.o.lines * 0.6))
 end
 
 local function last_editor_row()

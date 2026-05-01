@@ -73,9 +73,9 @@ fall back to English. To use a fully custom prompt (regardless of
 `language`), set `prompt` to your own string — it is appended after the
 fenced snippet.
 
-`width` / `height` are unset by default and use adaptive sizes (~50% of the
-editor width clamped to 40..80 columns, ~30% of the editor height clamped
-to 6..15 rows). Set a fraction (0..1) or an absolute integer to override.
+`width` / `height` are unset by default and use adaptive sizes (~70% of the
+editor width with a 40-column floor, ~60% of the editor height with a
+6-row floor). Set a fraction (0..1) or an absolute integer to override.
 
 The float opens without stealing focus. A 100ms-debounced timer fires on
 `CursorMoved`, `CursorMovedI`, `InsertEnter` or `BufLeave` in the source
