@@ -311,8 +311,9 @@ function M.append(state, lines)
       cfg.height = new_h
       pcall(vim.api.nvim_win_set_config, state.win, cfg)
     end
-    local count = vim.api.nvim_buf_line_count(state.buf)
-    vim.api.nvim_win_set_cursor(state.win, { count, 0 })
+    if vim.api.nvim_buf_line_count(state.buf) > 0 then
+      vim.api.nvim_win_set_cursor(state.win, { 1, 0 })
+    end
   end
 end
 
