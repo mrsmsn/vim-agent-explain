@@ -28,6 +28,36 @@ local function gutter_width(win)
   return 0
 end
 
+-- Scroll the source window if needed so that `line2` sits high enough on
+-- screen to leave room for the float (and its borders + statusline padding).
+-- The user explicitly opted in to letting the source view auto-scroll.
+local function ensure_room_below(source_win, line2, height)
+  if not line2 or not vim.api.nvim_win_is_valid(source_win) then
+    return
+  end
+  local desired_anchor_row = last_editor_row() - height - 3
+  if desired_anchor_row < 1 then
+    return
+  end
+
+  local sp = vim.fn.screenpos(source_win, line2, 1)
+  if sp and sp.row > 0 and sp.row <= desired_anchor_row then
+    return
+  end
+
+  local source_top_screen = vim.fn.win_screenpos(source_win)[1]
+  local desired_row_in_win = desired_anchor_row - source_top_screen + 1
+  if desired_row_in_win < 1 then
+    return
+  end
+
+  vim.api.nvim_win_call(source_win, function()
+    local view = vim.fn.winsaveview()
+    view.topline = math.max(1, line2 - desired_row_in_win + 1)
+    vim.fn.winrestview(view)
+  end)
+end
+
 local function place_below(source_win, line1, line2, start_col, height, width)
   if not line2 or not vim.api.nvim_win_is_valid(source_win) then
     return nil
@@ -72,6 +102,7 @@ function M.open(window_config, line1, line2, start_col)
   local height = cfg.height and resolve_dim(cfg.height, vim.o.lines) or default_height()
 
   local source_win = vim.api.nvim_get_current_win()
+  ensure_room_below(source_win, line2 or line1, height)
   local placement = place_below(source_win, line1, line2 or line1, start_col, height, width)
   local opts
   if placement then
