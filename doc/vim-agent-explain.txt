@@ -8,24 +8,23 @@ CONTENTS                                            *vim-agent-explain-contents*
     3. Commands ........................... |vim-agent-explain-commands|
     4. Mappings ........................... |vim-agent-explain-mappings|
     5. Configuration ...................... |vim-agent-explain-configuration|
-    6. Status ............................. |vim-agent-explain-status|
 
 ==============================================================================
 1. Introduction                                 *vim-agent-explain-introduction*
 
-vim-agent-explain hands the current line or visual selection to the `claude`
-CLI as an `@file#line` reference and shows the result in a floating window.
-
-NOTE: the initial release ships a mock that only renders
-`hello @<file>#<line-ref>` in the floating window. The real CLI integration
-will land in a follow-up.
+vim-agent-explain sends the current line or visual selection to the
+`claude` CLI as a fenced code block annotated with the buffer's filetype
+and streams the result into a floating window anchored to the selection.
+No file-path reference is included, so Claude focuses on the snippet
+without loading the full file. Defaults target the haiku model with
+session persistence disabled to keep round-trips fast.
 
 ==============================================================================
 2. Requirements                                 *vim-agent-explain-requirements*
 
 - Neovim 0.10+
 - A saved buffer (the buffer name is used as the `@file` reference)
-- `claude` CLI on $PATH (only required once the mock is replaced)
+- `claude` CLI on $PATH
 
 ==============================================================================
 3. Commands                                         *vim-agent-explain-commands*
@@ -54,14 +53,13 @@ Call `setup()` to override defaults. Defaults:
 >
     require("vim-agent-explain").setup({
       command = "claude",
-      args = { "-p" },
-      prompt = "explain this",
+      args = { "-p", "--model", "haiku", "--no-session-persistence" },
+      prompt = "Briefly explain what this code does in 1-2 sentences. No preamble.",
       window = {
         border = "rounded",
         title = " Claude Explain ",
         filetype = "markdown",
       },
-      use_relative_path = true,
     })
 <
 
@@ -75,12 +73,5 @@ buffer, and the float is closed unless the float itself is the current
 window. Move into the float with `<C-w>w` to read it without the timer
 closing it, then press `q` or `<Esc>` to close it manually. Re-running
 `:AgentExplain` always closes any existing float before opening a new one.
-
-==============================================================================
-6. Status                                             *vim-agent-explain-status*
-
-Initial release: claude CLI invocation is mocked. The floating window,
-range handling, and command wiring are functional. Replace the mock with a
-`jobstart`-based streaming runner in the next iteration.
 
 vim:tw=78:ts=8:ft=help:norl:

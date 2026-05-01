@@ -1,19 +1,14 @@
 # vim-agent-explain
 
 Ask the `claude` CLI to explain the current line or visual selection from
-inside Neovim. The result is shown in a floating window anchored to the
-selection.
-
-> **Status:** initial release. The CLI invocation is intentionally mocked —
-> the floating window currently shows `hello @<file>#<line-ref>` so that the
-> command wiring, range handling and window plumbing can be validated before
-> wiring the real `claude -p` call.
+inside Neovim. The result is streamed into a floating window anchored to
+the selection.
 
 ## Requirements
 
 - Neovim 0.10+
 - A saved buffer (the buffer file name is used as the `@file` reference)
-- `claude` CLI on `$PATH` (only enforced once the mock is replaced)
+- `claude` CLI on `$PATH`
 
 ## Install (LazyVim / lazy.nvim)
 
@@ -35,8 +30,20 @@ Pass overrides as needed (see [Configuration](#configuration)).
 
 ## Usage
 
-- `:AgentExplain` on a normal-mode cursor line sends `@path/to/file#42`.
-- `:'<,'>AgentExplain` on a visual selection sends `@path/to/file#10-25`.
+- `:AgentExplain` on a normal-mode cursor line, or
+  `:'<,'>AgentExplain` on a visual selection, sends a prompt like:
+
+  ````
+  ```lua
+  <selected code here>
+  ```
+
+  Briefly explain what this code does in 1-2 sentences. No preamble.
+  ````
+
+  Only the selected code and the buffer's filetype are sent — no `@path`
+  reference, so Claude does not load the rest of the file. Combined with
+  `--model haiku` and `--no-session-persistence`, round-trips stay snappy.
 - Inside the floating window, press `q` or `<Esc>` to close.
 - A 100ms-debounced timer triggered by
   `CursorMoved`/`CursorMovedI`/`InsertEnter`/`BufLeave` closes the float
@@ -49,8 +56,8 @@ Pass overrides as needed (see [Configuration](#configuration)).
 ```lua
 require("vim-agent-explain").setup({
   command = "claude",
-  args    = { "-p" },                 -- claude --print non-interactive mode
-  prompt  = "explain this",           -- appended after the @file#line reference
+  args    = { "-p", "--model", "haiku", "--no-session-persistence" },
+  prompt  = "Briefly explain what this code does in 1-2 sentences. No preamble.",
   window = {
     -- width / height: omit for adaptive defaults (~50% of editor width
     -- clamped to 40..80 columns, ~30% of editor height clamped to 6..15 rows).
@@ -59,17 +66,15 @@ require("vim-agent-explain").setup({
     title    = " Claude Explain ",
     filetype = "markdown",
   },
-  use_relative_path = true,           -- @./relative/path vs @/absolute/path
 })
 ```
 
 ## Roadmap
 
-- Replace the mock with `vim.fn.jobstart({ "claude", "-p", prompt }, ...)`,
-  streaming `on_stdout` chunks into the floating window.
-- `vim.fn.executable("claude")` pre-flight check.
-- Cancellation via `q` while the job is running.
 - Optional `--output-format json` consumption for richer metadata.
+- Inline replacement / clipboard copy commands (similar to vim-translator's
+  `:TranslateR` / `:TranslateX`).
+- Multi-session continuation (chat-style follow-ups against the same prompt).
 
 ## License
 
